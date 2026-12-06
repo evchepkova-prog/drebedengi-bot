@@ -188,7 +188,13 @@ $('camBtn').onclick=async()=>{
     $('cam').srcObject=stream;stage.classList.add('withcam');
     $('recBtn').hidden=typeof MediaRecorder==='undefined';$('camBtn').textContent='Без камеры';
   }catch(e){
-    note('Камера здесь недоступна: внутри Claude страница не может включать камеру. Два способа: открой этот же файл суфлёра в Chrome на ноутбуке, там камера и запись работают. Или поставь суфлёр на экран и записывай камерой телефона или ноутбука, а текст держи у самого объектива.',12000);
+    const n=(e&&e.name)||'',inClaude=location.hostname.includes('claude')||!navigator.mediaDevices;
+    let msg;
+    if(inClaude)msg='Этот браузер не даёт камеру. Открой ссылку в Safari: нажми «Поделиться» или «⋯» → «Открыть в Safari», затем снова «Камера».';
+    else if(n==='NotAllowedError')msg='Доступ к камере запрещён. iPhone: Настройки → Safari → Камера и Микрофон → «Спрашивать» или «Разрешить», потом обнови страницу и снова нажми «Камера».';
+    else if(n==='NotReadableError')msg='Камера занята другим приложением. Закрой Камеру, FaceTime или звонок и попробуй снова.';
+    else msg='Камера не включилась ('+n+'). Открой ссылку в Safari или Chrome и разреши доступ к камере.';
+    note(msg,15000);
   }
 };
 $('recBtn').onclick=()=>{
