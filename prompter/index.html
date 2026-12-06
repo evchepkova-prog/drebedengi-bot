@@ -26,7 +26,9 @@ button,input,textarea,select{font:inherit;color:inherit}
 #stage{position:fixed;inset:0;overflow:hidden;background:var(--bg)}
 #cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:none}
 #stage.withcam #cam{display:block}
-#shade{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(22,15,38,.86) 0%,rgba(22,15,38,.72) 55%,rgba(22,15,38,.15) 100%);display:none}
+#shade{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(22,15,38,.5) 0%,rgba(22,15,38,.3) 45%,rgba(22,15,38,0) 75%);display:none}
+#stage.withcam .en{text-shadow:0 2px 6px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.9)}
+#stage.withcam .ru{color:#e6dcff;text-shadow:0 1px 4px rgba(0,0,0,.9)}
 #stage.withcam #shade{display:block}
 #roll{position:absolute;left:0;right:0;top:0;padding:0 max(6vw,20px);will-change:transform}
 #roll.mirror{transform-origin:center}
@@ -185,7 +187,7 @@ $('camBtn').onclick=async()=>{
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;stage.classList.remove('withcam');$('recBtn').hidden=true;$('camBtn').textContent='Камера';return}
   try{
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:true});
-    $('cam').srcObject=stream;stage.classList.add('withcam');
+    const v=$('cam');v.srcObject=stream;v.setAttribute('playsinline','');v.muted=true;stage.classList.add('withcam');try{await v.play()}catch(e){}
     $('recBtn').hidden=typeof MediaRecorder==='undefined';$('camBtn').textContent='Без камеры';
   }catch(e){
     const n=(e&&e.name)||'',inClaude=location.hostname.includes('claude')||!navigator.mediaDevices;
