@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Суфлёр Евгении</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: тихая студия, ничего лишнего, только текст и кнопки под рукой
+   IDEA: настоящий суфлёр в студии, тёмное стекло, текст плывёт у камеры
+   PICTURE: сам суфлёр на весь экран, строка чтения подсвечена
+   COLOUR: глубокий фиолетовый, белый текст, мятный акцент (её фиолетовый и зелёный)
+   LAYOUT: экран суфлёра на всё окно, панель управления снизу, редактор отдельным экраном */
+:root{color-scheme:dark;--bg:#160f26;--panel:#211837;--ink:#f6f3ff;--mute:#a99cc8;--acc:#5fe3b4;--line:#3a2d5c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,textarea,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:fixed;inset:0;overflow:hidden;background:var(--bg)}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:none}
+#stage.withcam #cam{display:block}
+#shade{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(22,15,38,.86) 0%,rgba(22,15,38,.72) 55%,rgba(22,15,38,.15) 100%);display:none}
+#stage.withcam #shade{display:block}
+#roll{position:absolute;left:0;right:0;top:0;padding:0 max(6vw,20px);will-change:transform}
+#roll.mirror{transform-origin:center}
+.ln{max-width:1000px;margin:0 auto;padding:.32em 0}
+.en{font-family:"Red Hat Display",sans-serif;font-weight:700;line-height:1.18;letter-spacing:.005em}
+.ru{color:var(--mute);font-size:.42em;line-height:1.3;margin-top:.15em;font-weight:500}
+body.noru .ru{display:none}
+.ln.pause .en{color:var(--acc);font-size:.55em;font-weight:500}
+#guide{position:absolute;left:0;right:0;height:3px;background:var(--acc);opacity:.55;pointer-events:none}
+#guide::before,#guide::after{content:"";position:absolute;top:-7px;border:8px solid transparent}
+#guide::before{left:6px;border-left-color:var(--acc)}
+#guide::after{right:6px;border-right-color:var(--acc)}
+#count{position:absolute;inset:0;display:none;place-items:center;font:700 min(40vw,240px)/1 "Red Hat Display",sans-serif;color:var(--acc);background:rgba(22,15,38,.55)}
+#rec{position:absolute;top:max(14px,env(safe-area-inset-top));right:16px;display:none;align-items:center;gap:8px;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:99px;font-weight:500}
+#rec i{width:11px;height:11px;border-radius:50%;background:#ff4d6d;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
+</style>
+<div id="stage">
+  <video id="cam" playsinline muted autoplay></video>
+  <div id="shade"></div>
+  <div id="roll"></div>
+  <div id="guide"></div>
+  <div id="count"></div>
+  <div id="rec"><i></i><span id="rtime">0:00</span></div>
+</div>
+
+<style>
+#bar{position:fixed;left:0;right:0;bottom:0;padding:10px max(3vw,10px) max(10px,env(safe-area-inset-bottom));background:rgba(22,15,38,.92);border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center;transition:transform .25s}
+body.hidebar #bar{transform:translateY(105%)}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:focus-visible,.tog:focus-within,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btn.main{background:var(--acc);color:#0e2a20;border-color:var(--acc);font-weight:700;min-width:120px}
+.btn.red{background:#ff4d6d;border-color:#ff4d6d;color:#fff}
+.btn[hidden]{display:none}
+.sl{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px}
+.sl input{width:110px;accent-color:var(--acc)}
+.tog{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:14px;cursor:pointer;min-height:44px}
+.tog input{width:18px;height:18px;accent-color:var(--acc)}
+#note{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(560px,92vw);background:var(--panel);border:1px solid var(--line);padding:12px 16px;border-radius:14px;font-size:14px;color:var(--ink);display:none;z-index:5}
+#dl{color:var(--acc);font-weight:700}
+@media(max-width:600px){.sl input{width:80px}.btn{padding:0 12px}}
+</style>
+<div id="bar">
+  <button class="btn main" id="play">Старт</button>
+  <button class="btn" id="back" title="Назад к началу">В начало</button>
+  <label class="sl">Скорость <input type="range" id="speed" min="10" max="120" value="38"></label>
+  <label class="sl">Размер <input type="range" id="size" min="22" max="90" value="44"></label>
+  <label class="tog"><input type="checkbox" id="ru" checked>Русская подсказка</label>
+  <label class="tog"><input type="checkbox" id="mir">Зеркально</label>
+  <button class="btn" id="camBtn">Камера</button>
+  <button class="btn red" id="recBtn" hidden>Записать</button>
+  <button class="btn" id="edit">Текст</button>
+</div>
+<div id="note"></div>
+
+<style>
+#editor{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) max(5vw,16px) max(16px,env(safe-area-inset-bottom));gap:12px;z-index:10}
+#editor h1{font:700 clamp(24px,4vw,34px)/1.1 "Red Hat Display",sans-serif;margin:0}
+#editor p{margin:0;color:var(--mute);max-width:70ch;font-size:15px}
+#editor code{color:var(--acc)}
+#txt{flex:1;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;font-size:16px;line-height:1.55;resize:none}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+</style>
+<div id="editor">
+  <h1>Текст для суфлёра</h1>
+  <p>Каждая фраза с новой строки. Русскую подсказку пиши после знака <code>|</code>. Строка в квадратных скобках, например <code>[пауза, улыбка]</code>, станет ремаркой мятным цветом. Текст сохраняется в этом браузере.</p>
+  <textarea id="txt" spellcheck="false"></textarea>
+  <div class="row">
+    <button class="btn main" id="save">Готово</button>
+    <button class="btn" id="reset">Вернуть исходный текст</button>
+  </div>
+</div>
+
+<script>
+{
+const DEFAULT=`Hi! My name is Evgeniia. | Привет! Меня зовут Евгения.
+I am Alisa's mum. | Я мама Алисы.
+Let me tell you a story. | Расскажу вам историю.
+One day, a man from a big company called me. | Однажды мне позвонил человек из большой компании.
+He said: "Help! Everything is a mess!" | Он сказал: «Помогите! У нас полный бардак!»
+Nobody knew who does what. | Никто не знал, кто что делает.
+Everybody was running around. | Все бегали туда-сюда.
+Everybody was tired. And some people were angry. | Все устали. А некоторые злились.
+I came, I looked, and honestly... I was in shock! | Я пришла, посмотрела и, честно... я была в шоке!
+[пауза, улыбка]
+So what did I do? I made a plan. | И что я сделала? Я составила план.
+Who does what. And when. | Кто что делает. И когда.
+It is just like your assembly! | Это как ваша ассамблея!
+Everyone knows their line. Everyone knows their turn. | Каждый знает свои слова. Каждый знает свою очередь.
+And then the team started to work together. | И команда начала работать вместе.
+Like a really good choir! | Как очень хороший хор!
+That is my job. | Вот такая у меня работа.
+I help companies work like a good team. | Я помогаю компаниям работать как хорошая команда.
+I also teach grown-ups to use AI. | Ещё я учу взрослых пользоваться AI.
+AI is a computer helper. | AI это компьютерный помощник.
+It can do boring work for people. | Он может делать за людей скучную работу.
+I really love my job. For me, it is like a big puzzle. | Я очень люблю свою работу. Для меня это как большой пазл.
+And now a question for you: | А теперь вопрос для вас:
+who makes the plan in your class? | кто составляет план у вас в классе?
+Think about it! | Подумайте!
+Bye-bye! See you at school! | Пока-пока! Увидимся в школе!`;
+const KEY='prompter-text-v1',$=id=>document.getElementById(id);
+const st={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const roll=$('roll'),stage=$('stage'),guide=$('guide');
+let text=st.get(KEY)||DEFAULT,y=0,playing=false,last=0,stream=null,rec=null,chunks=[],t0=0,timer=null;
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function render(){
+  roll.innerHTML=text.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{
+    if(/^\[.*\]$/.test(l))return `<div class="ln pause"><div class="en">${esc(l)}</div></div>`;
+    const [en,ru]=l.split('|');
+    return `<div class="ln"><div class="en">${esc(en.trim())}</div>${ru?`<div class="ru">${esc(ru.trim())}</div>`:''}</div>`;
+  }).join('')+'<div style="height:70vh"></div>';
+  applySize();
+}
+function lineY(){return Math.round(innerHeight*.28)}
+function place(){
+  guide.style.top=lineY()+'px';
+  const m=$('mir').checked?' scaleX(-1)':'';
+  roll.style.transform=`translateY(${lineY()-y}px)${m}`;
+}
+function applySize(){roll.style.fontSize=$('size').value+'px';place()}
+function frame(t){
+  if(!playing)return;
+  const dt=last?(t-last)/1000:0;last=t;
+  y+=$('speed').value*dt;
+  const max=roll.scrollHeight-innerHeight*.7;
+  if(y>=max){y=max;stop()}
+  place();requestAnimationFrame(frame);
+}
+function start(){
+  if(playing)return;
+  let n=3;const c=$('count');c.style.display='grid';c.textContent=n;
+  document.body.classList.add('hidebar');
+  const iv=setInterval(()=>{n--;if(n>0){c.textContent=n;return}
+    clearInterval(iv);c.style.display='none';playing=true;last=0;$('play').textContent='Пауза';requestAnimationFrame(frame)},800);
+}
+function stop(){playing=false;$('play').textContent='Дальше';document.body.classList.remove('hidebar')}
+$('play').onclick=()=>playing?stop():start();
+$('back').onclick=()=>{stop();y=0;$('play').textContent='Старт';place()};
+stage.addEventListener('click',()=>{if(playing)stop();else if(document.body.classList.contains('hidebar'))document.body.classList.remove('hidebar')});
+document.addEventListener('keydown',e=>{
+  if($('editor').style.display==='flex')return;
+  if(e.code==='Space'){e.preventDefault();playing?stop():start()}
+  if(e.key==='ArrowUp'){y=Math.max(0,y-60);place()}
+  if(e.key==='ArrowDown'){y+=60;place()}
+});
+let ty=null;
+stage.addEventListener('touchstart',e=>{ty=e.touches[0].clientY},{passive:true});
+stage.addEventListener('touchmove',e=>{if(ty==null||playing)return;const ny=e.touches[0].clientY;y=Math.max(0,y+(ty-ny));ty=ny;place()},{passive:true});
+stage.addEventListener('wheel',e=>{if(!playing){y=Math.max(0,y+e.deltaY);place()}},{passive:true});
+$('size').oninput=applySize;$('mir').onchange=place;
+$('ru').onchange=()=>{document.body.classList.toggle('noru',!$('ru').checked);place()};
+addEventListener('resize',place);
+function note(html,ms){const n=$('note');n.innerHTML=html;n.style.display='block';clearTimeout(note.t);if(ms)note.t=setTimeout(()=>n.style.display='none',ms)}
+$('camBtn').onclick=async()=>{
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;stage.classList.remove('withcam');$('recBtn').hidden=true;$('camBtn').textContent='Камера';return}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:true});
+    $('cam').srcObject=stream;stage.classList.add('withcam');
+    $('recBtn').hidden=typeof MediaRecorder==='undefined';$('camBtn').textContent='Без камеры';
+  }catch(e){
+    note('Камера здесь недоступна: внутри Claude страница не может включать камеру. Два способа: открой этот же файл суфлёра в Chrome на ноутбуке, там камера и запись работают. Или поставь суфлёр на экран и записывай камерой телефона или ноутбука, а текст держи у самого объектива.',12000);
+  }
+};
+$('recBtn').onclick=()=>{
+  if(rec&&rec.state==='recording'){rec.stop();return}
+  const types=['video/mp4','video/webm;codecs=vp9,opus','video/webm'];
+  const mt=types.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+  try{rec=new MediaRecorder(stream,mt?{mimeType:mt}:{})}catch(e){note('Запись не запустилась в этом браузере.',6000);return}
+  chunks=[];rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  rec.onstop=()=>{
+    clearInterval(timer);$('rec').style.display='none';$('recBtn').textContent='Записать';
+    const blob=new Blob(chunks,{type:rec.mimeType||'video/webm'}),ext=(rec.mimeType||'').includes('mp4')?'mp4':'webm';
+    const url=URL.createObjectURL(blob),file=new File([blob],`video.${ext}`,{type:blob.type});
+    const canShare=navigator.canShare&&navigator.canShare({files:[file]});
+    note(`Готово, ${Math.round(blob.size/1048576*10)/10} МБ. ${canShare?'<button class="btn main" id="shr">Сохранить в Фото</button> ':''}<a id="dl" href="${url}" download="video.${ext}">Скачать файлом</a>`,0);
+    if(canShare)$('shr').onclick=()=>navigator.share({files:[file]}).catch(()=>{});
+  };
+  rec.start(1000);t0=Date.now();$('rec').style.display='flex';$('recBtn').textContent='Стоп';
+  timer=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$('rtime').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},500);
+  y=0;place();start();
+};
+$('edit').onclick=()=>{stop();$('txt').value=text;$('editor').style.display='flex';$('txt').focus()};
+$('save').onclick=()=>{text=$('txt').value;st.set(KEY,text);$('editor').style.display='none';y=0;$('play').textContent='Старт';render()};
+$('reset').onclick=()=>{$('txt').value=DEFAULT};
+render();
+}
+</script>
+</body>
+</html>
