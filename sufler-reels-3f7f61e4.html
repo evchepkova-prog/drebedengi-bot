@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Суфлёр с камерой</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#160f26;--panel:#211837;--ink:#f6f3ff;--mute:#a99cc8;--acc:#5fe3b4;--line:#3a2d5c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,textarea,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#stage{position:fixed;inset:0;overflow:hidden;background:var(--bg)}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:none}
+#stage.withcam #cam{display:block}
+#shade{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(22,15,38,.86) 0%,rgba(22,15,38,.72) 55%,rgba(22,15,38,.15) 100%);display:none}
+#stage.withcam #shade{display:block}
+#roll{position:absolute;left:0;right:0;top:0;padding:0 max(6vw,20px);will-change:transform}
+.ln{max-width:1000px;margin:0 auto;padding:.32em 0}
+.en{font-family:"Red Hat Display",sans-serif;font-weight:700;line-height:1.18;letter-spacing:.005em}
+.ln.pause .en{color:var(--acc);font-size:.55em;font-weight:500}
+#guide{position:absolute;left:0;right:0;height:3px;background:var(--acc);opacity:.55;pointer-events:none}
+#guide::before,#guide::after{content:"";position:absolute;top:-7px;border:8px solid transparent}
+#guide::before{left:6px;border-left-color:var(--acc)}
+#guide::after{right:6px;border-right-color:var(--acc)}
+#count{position:absolute;inset:0;display:none;place-items:center;font:700 min(40vw,240px)/1 "Red Hat Display",sans-serif;color:var(--acc);background:rgba(22,15,38,.55)}
+#rec{position:absolute;top:max(14px,env(safe-area-inset-top));right:16px;display:none;align-items:center;gap:8px;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:99px;font-weight:500}
+#rec i{width:11px;height:11px;border-radius:50%;background:#ff4d6d;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
+</style>
+<div id="stage">
+<video id="cam" playsinline muted autoplay></video>
+<div id="shade"></div>
+<div id="roll"></div>
+<div id="guide"></div>
+<div id="count"></div>
+<div id="rec"><i></i><span id="rtime">0:00</span></div>
+</div>
+<style>
+#bar{position:fixed;left:0;right:0;bottom:0;padding:10px max(3vw,10px) max(10px,env(safe-area-inset-bottom));background:rgba(22,15,38,.92);border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center;transition:transform .25s}
+body.hidebar #bar{transform:translateY(105%)}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:focus-visible,.tog:focus-within,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btn.main{background:var(--acc);color:#0e2a20;border-color:var(--acc);font-weight:700;min-width:120px}
+.btn.red{background:#ff4d6d;border-color:#ff4d6d;color:#fff}
+.btn[hidden]{display:none}
+.sl{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px}
+.sl input{width:110px;accent-color:var(--acc)}
+.tog{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:14px;cursor:pointer;min-height:44px}
+.tog input{width:18px;height:18px;accent-color:var(--acc)}
+#note{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(560px,92vw);background:var(--panel);border:1px solid var(--line);padding:12px 16px;border-radius:14px;font-size:14px;color:var(--ink);display:none;z-index:5}
+#dl{color:var(--acc);font-weight:700}
+@media(max-width:600px){.sl input{width:80px}.btn{padding:0 12px}}
+</style>
+<div id="bar">
+<button class="btn main" id="play">Старт</button>
+<button class="btn" id="back" title="Назад к началу">В начало</button>
+<label class="sl">Скорость <input type="range" id="speed" min="10" max="120" value="38"></label>
+<label class="sl">Размер <input type="range" id="size" min="22" max="90" value="44"></label>
+<label class="tog"><input type="checkbox" id="mir">Зеркально</label>
+<button class="btn" id="camBtn">Камера</button>
+<button class="btn red" id="recBtn" hidden>Записать</button>
+<button class="btn" id="edit">Текст</button><button class="btn" id="lst">Список</button>
+</div>
+<div id="note"></div>
+<div id="pick" style="position:fixed;inset:0;z-index:9;background:var(--bg);overflow:auto;padding:max(20px,env(safe-area-inset-top)) 16px 30px"><h1 style="margin:0 0 14px;font-size:26px">Нажми на ролик</h1><div id="pl"></div></div>
+<style>
+#editor{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) max(5vw,16px) max(16px,env(safe-area-inset-bottom));gap:12px;z-index:10}
+#editor h1{font:700 clamp(24px,4vw,34px)/1.1 "Red Hat Display",sans-serif;margin:0}
+#editor p{margin:0;color:var(--mute);max-width:70ch;font-size:15px}
+#editor code{color:var(--acc)}
+#txt{flex:1;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;font-size:16px;line-height:1.55;resize:none}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+</style>
+<div id="editor">
+<h1>Текст для суфлёра</h1>
+<p>Каждая фраза с новой строки. Строка в квадратных скобках, например <code>[пауза, улыбка]</code>, станет ремаркой мятным цветом. Текст сохраняется в этом браузере.</p>
+<textarea id="txt" spellcheck="false"></textarea>
+<div class="row">
+<button class="btn main" id="save">Готово</button>
+<button class="btn" id="reset">Вернуть исходный текст</button>
+</div>
+</div>
+<script>
+{
+const R=[{"t": "Клиент пишет в 22:40", "l": ["Клиент пишет в 22:40 «срочно», и владелец снова отвечает сам", "Это не сервис. Это бизнес, который держится на одном человеке", "А теперь откройте эти свои «срочно» и посмотрите, что там", "Сколько стоит? Есть ли время в субботу? Можно ли перенести?", "Я 20 лет строю системы управления и точно могу сказать:", "на это вы не нужны", "Ответить, уточнить и записать может AI-сотрудник", "Только честно предупредите клиента, что ему отвечает бот", "А вам утром останется то, где реально нужно ваше решение", "Во сколько вам вчера написал последний клиент?"]}, {"t": "Запретила бы владельцу отвечать", "l": ["Я бы запретила владельцу отвечать клиентам", "Не из вредности: пока отвечает владелец, бизнес не вырастет дальше его телефона", "Клиент привыкает, что решаете только вы", "Команда привыкает к тому же, и зачем ей тогда думать?", "При этом вы уверены, что делегируете", "А по факту задачу отдали, а полномочия оставили себе", "И про каждую скидку, перенос и возврат всё равно идут к вам", "Напишите правила: что можно решить без вас, а с чем идти к вам", "Типовое по этим правилам возьмёт AI-сотрудник, остальное администратор", "Согласны или это убьёт ваш сервис?"]}, {"t": "Менеджеры не заполняют CRM", "l": ["Менеджеры не заполняют CRM не потому, что ленивые", "А потому что вы поручили человеку работу, которую должен делать AI-сотрудник", "Ну представьте: человек весь день говорит с клиентами,", "а вечером сидит и вспоминает, кто что сказал", "Конечно, что-то потеряется!", "А можно так: клиента предупредили, разговор записался,", "AI сам заполнил карточку и поставил задачу", "Менеджер проверил и пошёл продавать дальше", "То, что человек не любит делать, это первый кандидат на систему", "Какая рутина съедает больше всего времени у ваших менеджеров?"]}, {"t": "Работающий и пустышка", "l": ["AI-сотрудник, который работает, и AI-сотрудник-пустышка, которого вам продают", "Разница видна по трём признакам", "Первый. Спросите его про вашу цену", "Работающий ответит по-вашему, пустышка выдаст общие слова", "Второй. Спросите то, на что он отвечать не должен", "Работающий позовёт человека, пустышка уверенно что-нибудь сочинит", "Третий. Посчитайте часы: сколько уходило до него и сколько сейчас,", "вместе с проверкой", "Не получается посчитать? Скорее всего, вам продали красивую демку", "Проверьте своего прямо сегодня. Сколько из трёх совпало?"]}, {"t": "Пять, а не пятьдесят", "l": ["Вам продают команду из пятидесяти AI-агентов", "У меня работают пять. И сейчас объясню, почему мне не нужны пятьдесят", "Представьте: вы приходите утром на работу,", "а там пятьдесят новых стажёров, и никто не знает, кто за что отвечает", "Вы к обеду сами оттуда сбежите", "С AI точно так же", "Каждому нужна своя зона: это делаешь сам, а с этим идёшь ко мне", "И кто-то должен их проверять, особенно там, где ошибка дорогая", "Поэтому начните с одного. Заработал? Берите следующего", "Какую роль вы бы отдали AI первой?"]}, {"t": "Мои пять AI-сотрудников", "l": ["У меня пять AI-сотрудников. И ни один не работает на автопилоте", "Рассказываю, кто они", "Один монтирует мне рилсы, в том числе этот", "Второй ведёт CRM и напоминает, кому я забыла написать", "Третий каждое утро собирает новости про AI", "Четвёртый разбирает мои личные финансы", "Пятый готовит со мной статьи в блог", "Каждого я сначала учила, и косячили они будь здоров", "И результат я до сих пор смотрю сама", "Кого из пяти вы бы забрали себе?"]}, {"t": "Три вещи, о которых жалею", "l": ["Три вещи про AI-сотрудников, о которых я жалею, что не знала раньше", "Третья сэкономила бы мне месяцы", "Первая: он приходит к вам стажёром", "Один предприниматель так и сказал про своего бота: тупой как дерево,", "но спустя месяц уже адекватно общается с клиентами", "Вторая: ошибается он очень уверенно", "Поэтому прямо в правилах пишите: не знаешь, спроси у меня", "Третья: начинать надо с самого скучного", "С той задачи, на которую вы ругаетесь каждую неделю", "Вы знаете её наизусть и сразу увидите, где он накосячил", "Какая из трёх сейчас про вас?"]}, {"t": "Задача на 50 евро", "l": ["Одна рутинная задача стоит у подрядчика 50 евро", "AI-сотрудник делает её за вечер, а человек только проверяет", "Одна задача: собрать данные, сделать черновик, проверить по чек-листу", "И весь секрет в том, можете ли вы объяснить её новичку", "Что на входе, какие шаги, как понять, что готово, и кто проверяет", "Если новичок понял, AI тоже поймёт", "А теперь посчитайте: 50 евро каждую неделю, это 2600 евро в год", "За одну скучную задачу!", "Какая задача у вас стоит 50 евро и повторяется каждую неделю?"]}, {"t": "Не поставлю AI-администратора", "l": ["Я не поставлю AI-администратора в каждый бизнес", "Иногда живой человек дешевле", "Считается на салфетке: сколько обращений в день,", "сколько из них одинаковых и сколько стоит час администратора", "Пишут пять человек, и у каждого своя история? Ну какой тут AI", "Человек справится быстрее, и клиенту приятнее", "А если пишут пятьдесят, и сорок спрашивают одно и то же, тогда да", "AI ответит и ночью, и в воскресенье", "Я не топлю за AI везде. Я за то, чтобы сначала посчитать", "Сколько обращений в день у вас?"]}, {"t": "Маленькие привычки", "l": ["AI-сотрудники не работают у тех, кто ждёт магии", "Они работают у владельцев с маленькими привычками", "Первая: раз в неделю записать одну свою рутину", "Прямо надиктовать в телефон, корявыми словами, AI потом причешет", "Вторая: у каждой задачи есть тот, кто за неё отвечает", "Это просто база, она и без AI нужна", "Третья: в пятницу спросить себя,", "что я опять делал руками и при этом ругался", "Это и есть следующий кандидат для AI", "С какой привычки начнёте вы?"]}];let cur=0;const DEFAULT=R[0].l.join("\n");
+const KEY='prompter-predzapis-v3',$=id=>document.getElementById(id);
+const st={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const roll=$('roll'),stage=$('stage'),guide=$('guide');
+let text=DEFAULT,y=0,playing=false,last=0,stream=null,rec=null,chunks=[],t0=0,timer=null;
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function render(){
+roll.innerHTML=text.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>
+/^\[.*\]$/.test(l)?`<div class="ln pause"><div class="en">${esc(l)}</div></div>`:`<div class="ln"><div class="en">${esc(l)}</div></div>`
+).join('')+'<div style="height:70vh"></div>';
+applySize();
+}
+function lineY(){return Math.round(innerHeight*.28)}
+function place(){
+guide.style.top=lineY()+'px';
+const m=$('mir').checked?' scaleX(-1)':'';
+roll.style.transform=`translateY(${lineY()-y}px)${m}`;
+}
+function applySize(){roll.style.fontSize=$('size').value+'px';place()}
+function frame(t){
+if(!playing)return;
+const dt=last?(t-last)/1000:0;last=t;
+y+=$('speed').value*dt;
+const max=roll.scrollHeight-innerHeight*.7;
+if(y>=max){y=max;stop()}
+place();requestAnimationFrame(frame);
+}
+function start(){
+if(playing)return;
+let n=3;const c=$('count');c.style.display='grid';c.textContent=n;
+document.body.classList.add('hidebar');
+const iv=setInterval(()=>{n--;if(n>0){c.textContent=n;return}
+clearInterval(iv);c.style.display='none';playing=true;last=0;$('play').textContent='Пауза';requestAnimationFrame(frame)},800);
+}
+function stop(){playing=false;$('play').textContent='Дальше';document.body.classList.remove('hidebar')}
+$('play').onclick=()=>playing?stop():start();
+$('back').onclick=()=>{stop();y=0;$('play').textContent='Старт';place()};
+stage.addEventListener('click',()=>{if(playing)stop();else if(document.body.classList.contains('hidebar'))document.body.classList.remove('hidebar')});
+document.addEventListener('keydown',e=>{
+if($('editor').style.display==='flex')return;
+if(e.code==='Space'){e.preventDefault();playing?stop():start()}
+if(e.key==='ArrowUp'){y=Math.max(0,y-60);place()}
+if(e.key==='ArrowDown'){y+=60;place()}
+});
+let ty=null;
+stage.addEventListener('touchstart',e=>{ty=e.touches[0].clientY},{passive:true});
+stage.addEventListener('touchmove',e=>{if(ty==null||playing)return;const ny=e.touches[0].clientY;y=Math.max(0,y+(ty-ny));ty=ny;place()},{passive:true});
+stage.addEventListener('wheel',e=>{if(!playing){y=Math.max(0,y+e.deltaY);place()}},{passive:true});
+$('size').oninput=applySize;$('mir').onchange=place;
+addEventListener('resize',place);
+function note(html,ms){const n=$('note');n.innerHTML=html;n.style.display='block';clearTimeout(note.t);if(ms)note.t=setTimeout(()=>n.style.display='none',ms)}
+$('camBtn').onclick=async()=>{
+if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;stage.classList.remove('withcam');$('recBtn').hidden=true;$('camBtn').textContent='Камера';return}
+try{
+try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1920},height:{ideal:1080}},audio:true})}catch(e1){stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}})}
+$('cam').srcObject=stream;stage.classList.add('withcam');
+$('recBtn').hidden=typeof MediaRecorder==='undefined';$('camBtn').textContent='Без камеры';
+}catch(e){
+note('Камера не включилась ('+e.name+'). Открой эту ссылку прямо в Safari и разреши камеру и микрофон, потом обнови страницу.',0);
+}
+};
+$('recBtn').onclick=()=>{
+if(rec&&rec.state==='recording'){rec.stop();return}
+const types=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'];
+const mt=types.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+try{rec=new MediaRecorder(stream,Object.assign({videoBitsPerSecond:12e6},mt?{mimeType:mt}:{}))}catch(e){note('Запись не запустилась в этом браузере.',6000);return}
+chunks=[];rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+rec.onstop=()=>{
+clearInterval(timer);$('rec').style.display='none';$('recBtn').textContent='Записать';
+const blob=new Blob(chunks,{type:rec.mimeType||'video/webm'}),ext=(rec.mimeType||'').includes('mp4')?'mp4':'webm';
+const url=URL.createObjectURL(blob);
+note(`Готово, ${Math.round(blob.size/1048576*10)/10} МБ. <a id="dl" href="${url}" download="rolik-${cur+1}.${ext}">Скачать видео</a>`,0);
+};
+rec.start(1000);t0=Date.now();$('rec').style.display='flex';$('recBtn').textContent='Стоп';
+timer=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$('rtime').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},500);
+y=0;place();start();
+};
+$('edit').onclick=()=>{stop();$('txt').value=text;$('editor').style.display='flex';$('txt').focus()};
+$('save').onclick=()=>{text=$('txt').value;$('editor').style.display='none';y=0;$('play').textContent='Старт';render()};
+R.forEach((r,i)=>{const b=document.createElement('button');b.className='btn';b.style.cssText='display:block;width:100%;text-align:left;margin-bottom:9px;min-height:54px;white-space:normal';b.textContent=(i+1)+'. '+r.t;b.onclick=()=>{cur=i;text=r.l.join('\n');y=0;$('play').textContent='Старт';$('note').style.display='none';$('pick').style.display='none';render();if(!stream)$('camBtn').click()};$('pl').append(b)});
+$('lst').onclick=()=>{if(rec&&rec.state==='recording')return;stop();$('pick').style.display='block'};
+$('reset').onclick=()=>{$('txt').value=R[cur].l.join('\n')};
+render();
+}
+</script>
+</body>
+</html>
