@@ -153,9 +153,9 @@ note('Камера не включилась ('+e.name+'). Открой эту �
 };
 $('recBtn').onclick=()=>{
 if(rec&&rec.state==='recording'){rec.stop();return}
-const types=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'];
+const types=['video/mp4','video/webm;codecs=vp9,opus','video/webm'];
 const mt=types.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
-try{rec=new MediaRecorder(stream,Object.assign({videoBitsPerSecond:12e6},mt?{mimeType:mt}:{}))}catch(e){note('Запись не запустилась в этом браузере.',6000);return}
+try{rec=new MediaRecorder(stream,mt?{mimeType:mt}:{})}catch(e){note('Запись не запустилась в этом браузере.',6000);return}
 chunks=[];rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
 rec.onstop=()=>{
 clearInterval(timer);$('rec').style.display='none';$('recBtn').textContent='Записать';$('play').hidden=true;
@@ -163,7 +163,7 @@ const blob=new Blob(chunks,{type:rec.mimeType||'video/webm'}),ext=(rec.mimeType|
 keep(blob,ext,recIdx);
 };
 const recIdx=cur;rec.start(1000);t0=Date.now();$('rec').style.display='flex';$('recBtn').textContent='Стоп';$('play').hidden=false;
-timer=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$('rtime').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},500);
+timer=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);const mb=chunks.reduce((a,b)=>a+b.size,0);if(s>=4&&mb<60000&&rec.state==='recording'){rec.stop();stop();return}$('rtime').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},500);
 y=0;place();start();
 };
 $('edit').onclick=()=>{stop();$('txt').value=text;$('editor').style.display='flex';$('txt').focus()};
@@ -183,6 +183,7 @@ $('vl').innerHTML='';clips.forEach(c=>{const b=document.createElement('button');
 b.textContent='Сохранить: ролик '+(c.i+1)+', '+new Date(c.id).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})+', '+(c.buf.byteLength/1048576).toFixed(1)+' МБ';b.onclick=()=>save(c);$('vl').append(b)})
 }
 async function keep(blob,ext,i){
+if(blob.size<60000){note('⚠️ Запись пустая, ролик '+(i+1)+' не сохранился. Обнови страницу и попробуй ещё раз.',0);return}
 const c={id:Date.now(),i,ext,type:(blob.type||'video/mp4').split(';')[0],buf:await blob.arrayBuffer()};
 clips.push(c);drawClips();const ok=await put(c);
 note((ok?'Ролик '+(i+1)+' записан. ':'Ролик '+(i+1)+' записан, но страницу не закрывай. ')+'<button class="btn main" id="sv">Сохранить в Фото</button>',0);$('sv').onclick=()=>save(c);
